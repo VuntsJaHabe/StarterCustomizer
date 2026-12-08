@@ -24,6 +24,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.StringJoiner;
 
 @EventBusSubscriber(modid = StarterCustomizer.MOD_ID, value = Dist.CLIENT)
@@ -54,7 +55,8 @@ public final class StarterBuilderScreen extends StarterFrame {
     private StarterChoices.SpeciesSort speciesSort = StarterChoices.SpeciesSort.NAME;
     private int page;
     private boolean submitting;
-    private Component status = Component.empty();
+    private Set<String> blockedForms;
+    private Component status = Component.literal("Loading server starter rules…");
 
     private StarterBuilderScreen(Screen parent) {
         super(Component.translatable("startercustomizer.builder.title"));
@@ -68,9 +70,20 @@ public final class StarterBuilderScreen extends StarterFrame {
             int top = (screen.height - HEIGHT) / 2;
             var build = button(Component.translatable("startercustomizer.builder.short_title"),
                     left + RIGHT_PANE, top + 180, 72,
-                    widget -> Minecraft.getInstance().setScreen(new StarterBuilderScreen(screen)));
+                    widget -> {
+                        Minecraft.getInstance().setScreen(new StarterBuilderScreen(screen));
+                        PacketDistributor.sendToServer(new StarterPackets.RequestPolicy());
+                    });
             build.setTooltip(Tooltip.create(Component.translatable("startercustomizer.builder.title")));
             event.addListener(build);
+        }
+    }
+
+    public static void receivePolicy(StarterPackets.PolicyOptions policy) {
+        if (Minecraft.getInstance().screen instanceof StarterBuilderScreen screen) {
+            screen.blockedForms = Set.copyOf(policy.blockedForms());
+            screen.status = Component.empty();
+            screen.rebuildWidgets();
         }
     }
 
@@ -103,8 +116,9 @@ public final class StarterBuilderScreen extends StarterFrame {
                 Component selected = choiceLabels.getOrDefault(field.key(), defaultLabel);
                 var picker = addRenderableWidget(button(selected, inputX, inputY, RIGHT_WIDTH,
                         widget -> openPicker(field)));
-                picker.active = !submitting && (!StarterChoices.needsSpecies(field.key()) || values.containsKey("species"));
-                if (!picker.active && !submitting) {
+                picker.active = blockedForms != null && !submitting
+                        && (!StarterChoices.needsSpecies(field.key()) || values.containsKey("species"));
+                if (!picker.active && blockedForms != null && !submitting) {
                     picker.setTooltip(Tooltip.create(Component.literal("Choose a species first.")));
                 }
                 continue;
@@ -122,8 +136,14 @@ public final class StarterBuilderScreen extends StarterFrame {
                 widget -> turnPage(-1))).active = page > 0 && !submitting;
         addRenderableWidget(button(Component.literal(">"), x + 105, y + 151, 16,
                 widget -> turnPage(1))).active = page < PAGES.size() - 1 && !submitting;
-        addRenderableWidget(button(Component.literal("Claim starter"), x + 13, y + 180, 106,
-                widget -> submit())).active = !submitting && values.containsKey("species");
+        var claim = addRenderableWidget(button(Component.literal("Claim starter"), x + 13, y + 180, 106,
+                widget -> submit()));
+        boolean formAllowed = blockedForms != null && !blockedForms.contains(
+                values.get("species") + "=" + values.getOrDefault("form", ""));
+        claim.active = !submitting && values.containsKey("species") && formAllowed;
+        if (values.containsKey("species") && !formAllowed && !submitting) {
+            claim.setTooltip(Tooltip.create(Component.literal("Choose an allowed form before claiming.")));
+        }
         addRenderableWidget(button(Component.literal("Back"), x + RIGHT_PANE, y + 180, 44,
                 widget -> onClose())).active = !submitting;
     }
@@ -196,7 +216,7 @@ public final class StarterBuilderScreen extends StarterFrame {
     }
 
     private void openPicker(Field field) {
-        List<StarterChoices.Option> options = StarterChoices.forField(field.key(), values);
+        List<StarterChoices.Option> options = StarterChoices.forField(field.key(), values, blockedForms);
         minecraft.setScreen(new StarterOptionScreen(this, Component.literal("Choose " + field.label()), options,
                 preview(), speciesLabel(), field.key().equals("species") ? speciesSort : null,
                 option -> selectOption(field.key(), option)));
@@ -218,7 +238,8 @@ public final class StarterBuilderScreen extends StarterFrame {
             values.put(key, option.id());
             choiceLabels.put(key, option.label());
         }
-        status = Component.empty();
+        status = key.equals("species") && blockedForms.contains(option.id() + "=")
+                ? Component.literal("Choose an allowed form for this Pokémon.") : Component.empty();
     }
 
     void rememberSpeciesSort(StarterChoices.SpeciesSort sort) {

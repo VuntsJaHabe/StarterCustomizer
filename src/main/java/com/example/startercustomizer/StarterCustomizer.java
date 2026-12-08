@@ -20,7 +20,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -52,14 +54,20 @@ public class StarterCustomizer {
 
     private final Map<ServerPlayer, PokemonProperties> activeClaims = new HashMap<>();
 
-    public StarterCustomizer(IEventBus modBus) {
+    public StarterCustomizer(IEventBus modBus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.SERVER, StarterServerConfig.SPEC);
         modBus.addListener(this::registerPayloads);
         NeoForge.EVENT_BUS.addListener(this::registerCommands);
         CobblemonEvents.STARTER_CHOSEN.subscribe(Priority.LOWEST, (Consumer<StarterChosenEvent>) this::customize);
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
-        event.registrar("1")
+        event.registrar("2")
+                .playToServer(StarterPackets.RequestPolicy.TYPE, StarterPackets.RequestPolicy.CODEC,
+                        (payload, context) -> context.reply(
+                                new StarterPackets.PolicyOptions(StarterPolicy.current().blockedForms())))
+                .playToClient(StarterPackets.PolicyOptions.TYPE, StarterPackets.PolicyOptions.CODEC,
+                        (payload, context) -> StarterBuilderScreen.receivePolicy(payload))
                 .playToServer(StarterPackets.Claim.TYPE, StarterPackets.Claim.CODEC, (payload, context) -> {
                     ServerPlayer player = (ServerPlayer) context.player();
                     context.reply(new StarterPackets.Result(claimStarter(player, payload.preset())));
@@ -250,6 +258,10 @@ public class StarterCustomizer {
             properties.setNickname(Component.literal(nickname));
         }
         properties.setSpecies(species.toString());
+        String rejection = StarterPolicy.current().rejection(properties);
+        if (rejection != null) {
+            throw new IllegalArgumentException(rejection);
+        }
         return properties;
     }
 
@@ -311,7 +323,11 @@ public class StarterCustomizer {
         ServerPlayer player = event.getPlayer();
         PokemonProperties activeClaim = activeClaims.get(player);
         String preset = presetData(player).getString(PRESET_KEY);
-        if (event.isCanceled() || (activeClaim == null && preset.isEmpty())) {
+        if (event.isCanceled()) {
+            return;
+        }
+        if (activeClaim == null && preset.isEmpty()) {
+            validateClaim(event, event.getPokemon());
             return;
         }
 
@@ -328,7 +344,12 @@ public class StarterCustomizer {
             if (player.level().getGameRules().getBoolean(CobblemonGameRules.SHINY_STARTERS)) {
                 custom.setShiny(true);
             }
-            event.setPokemon(custom);
+            if (validateClaim(event, custom)) {
+                event.setPokemon(custom);
+            }
+        } catch (IllegalArgumentException exception) {
+            event.cancel();
+            player.sendSystemMessage(Component.literal(exception.getMessage()));
         } catch (RuntimeException exception) {
             event.cancel();
             if (activeClaim == null) {
@@ -336,5 +357,15 @@ public class StarterCustomizer {
             }
             LOGGER.warn("Could not create a custom starter for {}", player.getGameProfile().getName(), exception);
         }
+    }
+
+    private static boolean validateClaim(StarterChosenEvent event, Pokemon pokemon) {
+        String rejection = StarterPolicy.current().rejection(pokemon.getForm());
+        if (rejection == null) {
+            return true;
+        }
+        event.cancel();
+        event.getPlayer().sendSystemMessage(Component.literal(rejection));
+        return false;
     }
 }
