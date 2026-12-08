@@ -11,9 +11,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
@@ -36,7 +38,7 @@ final class StarterChoices {
     }
 
     static boolean needsSpecies(String key) {
-        return key.equals("form") || key.equals("gender") || key.equals("ability");
+        return key.equals("form") || key.equals("gender") || key.equals("ability") || key.startsWith("move");
     }
 
     static List<Option> forField(String key, Map<String, String> values, Set<String> blockedForms) {
@@ -89,10 +91,6 @@ final class StarterChoices {
                                     readable(ball.getName().getPath()).getString())));
             case "tera_type" -> StreamSupport.stream(TeraTypes.INSTANCE.spliterator(), false)
                     .map(type -> new Option(type.getId().toString(), type.getDisplayName()));
-            case "move1", "move2", "move3", "move4" -> Moves.all().stream()
-                    .filter(move -> move.getName().equals(values.get(key)) || values.entrySet().stream()
-                            .noneMatch(entry -> entry.getKey().startsWith("move") && move.getName().equals(entry.getValue())))
-                    .map(move -> new Option(move.getName(), move.getDisplayName()));
             default -> throw new IllegalArgumentException("No picker for " + key);
         };
 
@@ -103,6 +101,23 @@ final class StarterChoices {
             return sorted;
         }
         return Stream.concat(Stream.of(DEFAULT), sorted.stream()).toList();
+    }
+
+    static List<Option> forMove(String slot, Map<String, String> values, List<String> allowedMoves) {
+        Set<String> selectedElsewhere = new HashSet<>();
+        for (int index = 1; index <= 4; index++) {
+            String otherSlot = "move" + index;
+            if (!slot.equals(otherSlot) && values.containsKey(otherSlot)) {
+                selectedElsewhere.add(values.get(otherSlot));
+            }
+        }
+        var options = allowedMoves.stream()
+                .filter(name -> !selectedElsewhere.contains(name))
+                .map(Moves::getByName)
+                .filter(Objects::nonNull)
+                .map(move -> new Option(move.getName(), move.getDisplayName()))
+                .sorted(BY_NAME);
+        return Stream.concat(Stream.of(DEFAULT), options).toList();
     }
 
     private static Component readable(String id) {

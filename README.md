@@ -27,6 +27,12 @@ Cobblemon controls starter eligibility and applies its shiny-starters gamerule.
 
 Run `/startercustomizer set eevee nickname=Nova shiny=true` to save a preset for the standard selection flow. Use `show`, `update`, `clear`, and `choose` to manage the preset or open the starter screen.
 
+## Learnable moves
+
+Choose a species and form before opening a move slot. The picker offers moves from that form and all of its reachable evolution branches. The list uses the server’s loaded Cobblemon data, including datapack changes, and covers level-up moves at any level, TMs, egg moves, tutor moves, moves learned on evolution or form change, and recorded legacy and special moves. Changing species or form clears selected moves so you can choose from the new learnset.
+
+The server checks explicitly chosen moves when saving a preset and claiming a custom starter. Leaving the move slots at Default uses Cobblemon’s normal moveset.
+
 ## Server starter rules
 
 Start a world once to generate `config/startercustomizer-server.toml`. Edit the file on the server and restart it to apply changes. Install the same build on the server and clients.
@@ -60,7 +66,7 @@ Use an implemented species ID followed by space-separated `key=value` options. Y
 | `form`, `gender`, `nickname`, `shiny`, `alpha` | Cobblemon’s form ID, a gender, a single-word nickname, or `true`/`false` for toggles |
 | `level`, `friendship`, `scale_modifier` | 1–100, 0–255, and 0.5–2 respectively |
 | `ability`, `nature`, `pokeball`, `tera_type` | Cobblemon registry names |
-| `moves` | Up to four comma-separated move IDs |
+| `moves` | Up to four comma-separated move IDs that the chosen form or its reachable evolutions can learn |
 | `dmax_level`, `gmax_factor` | 0–10 and `true`/`false` |
 | `min_perfect_ivs`, `<stat>_iv`, `<stat>_ev` | 0–6, 0–31, and 0–252 respectively. EVs must total at most 510. |
 

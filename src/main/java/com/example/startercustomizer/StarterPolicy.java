@@ -92,7 +92,7 @@ record StarterPolicy(boolean banLegendaries, int finalEvolutionCap) {
                 highest = Math.max(highest, total);
             }
             for (var evolution : evolutions) {
-                FormData result = evolutionTarget(form, evolution.getResult());
+                FormData result = StarterEvolution.target(form, evolution.getResult());
                 if (result == null) {
                     return -1;
                 }
@@ -100,27 +100,5 @@ record StarterPolicy(boolean banLegendaries, int finalEvolutionCap) {
             }
         }
         return highest;
-    }
-
-    private static FormData evolutionTarget(FormData source, PokemonProperties result) {
-        String name = result.getSpecies();
-        var species = source.getSpecies();
-        if (name != null) {
-            var id = ResourceLocation.tryParse(name.contains(":") ? name : "cobblemon:" + name);
-            species = id == null ? null : PokemonSpecies.getByIdentifier(id);
-            if (species == null) {
-                return null;
-            }
-        }
-
-        if (result.getForm() != null) {
-            return species.getForms().stream()
-                    .filter(form -> form.formOnlyShowdownId().equalsIgnoreCase(result.getForm()))
-                    .findFirst().orElse(null);
-        }
-        if (!result.getAspects().isEmpty()) {
-            return species.getForm(result.getAspects());
-        }
-        return species == source.getSpecies() ? source : species.getStandardForm();
     }
 }

@@ -56,6 +56,7 @@ public final class StarterBuilderScreen extends StarterFrame {
     private int page;
     private boolean submitting;
     private Set<String> blockedForms;
+    private Field pendingMovePicker;
     private Component status = Component.literal("Loading server starter rules…");
 
     private StarterBuilderScreen(Screen parent) {
@@ -84,6 +85,17 @@ public final class StarterBuilderScreen extends StarterFrame {
             screen.blockedForms = Set.copyOf(policy.blockedForms());
             screen.status = Component.empty();
             screen.rebuildWidgets();
+        }
+    }
+
+    public static void receiveMoves(StarterPackets.MoveOptions response) {
+        if (Minecraft.getInstance().screen instanceof StarterBuilderScreen screen
+                && screen.pendingMovePicker != null && !screen.submitting
+                && response.request().equals(screen.moveRequest())) {
+            Field field = screen.pendingMovePicker;
+            screen.pendingMovePicker = null;
+            screen.status = Component.empty();
+            screen.showPicker(field, StarterChoices.forMove(field.key(), screen.values, response.moves()));
         }
     }
 
@@ -212,11 +224,30 @@ public final class StarterBuilderScreen extends StarterFrame {
 
     private void turnPage(int offset) {
         page += offset;
+        if (pendingMovePicker != null) {
+            pendingMovePicker = null;
+            status = Component.empty();
+        }
         rebuildWidgets();
     }
 
     private void openPicker(Field field) {
-        List<StarterChoices.Option> options = StarterChoices.forField(field.key(), values, blockedForms);
+        if (field.key().startsWith("move")) {
+            if (pendingMovePicker == null) {
+                PacketDistributor.sendToServer(moveRequest());
+            }
+            pendingMovePicker = field;
+            status = Component.literal("Loading learnable moves…");
+            return;
+        }
+        showPicker(field, StarterChoices.forField(field.key(), values, blockedForms));
+    }
+
+    private StarterPackets.RequestMoves moveRequest() {
+        return new StarterPackets.RequestMoves(values.get("species"), values.getOrDefault("form", ""));
+    }
+
+    private void showPicker(Field field, List<StarterChoices.Option> options) {
         minecraft.setScreen(new StarterOptionScreen(this, Component.literal("Choose " + field.label()), options,
                 preview(), speciesLabel(), field.key().equals("species") ? speciesSort : null,
                 option -> selectOption(field.key(), option)));
@@ -230,6 +261,9 @@ public final class StarterBuilderScreen extends StarterFrame {
         if (changed && (key.equals("species") || key.equals("form"))) {
             clearOption("ability");
             clearOption("gender");
+            for (int slot = 1; slot <= 4; slot++) {
+                clearOption("move" + slot);
+            }
         }
 
         if (option.id().isEmpty()) {
@@ -273,6 +307,7 @@ public final class StarterBuilderScreen extends StarterFrame {
             status = Component.literal("Shorten your starter settings before claiming.");
             return;
         }
+        pendingMovePicker = null;
         submitting = true;
         status = Component.literal("Claiming your starter…");
         rebuildWidgets();
