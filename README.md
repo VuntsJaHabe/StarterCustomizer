@@ -27,6 +27,20 @@ Cobblemon controls starter eligibility and applies its shiny-starters gamerule.
 
 Run `/startercustomizer set eevee nickname=Nova shiny=true` to save a preset for the standard selection flow. Use `show`, `update`, `clear`, and `choose` to manage the preset or open the starter screen.
 
+## Server starter rules
+
+Start a world once to generate `config/startercustomizer-server.toml`. Edit the file on the server and restart it to apply changes. Install the same build on the server and clients.
+
+```toml
+[starter_rules]
+banLegendaries = false
+maxFinalEvolutionBaseStatTotal = 0
+```
+
+- `banLegendaries` checks Cobblemon’s `legendary` label on the chosen species and form. Mythical Pokémon are eligible unless they also carry that label or fail the BST rule.
+- `maxFinalEvolutionBaseStatTotal` is disabled at `0`. Set it to a positive number to cap the highest base stat total among the final forms reachable through the chosen form’s evolution branches. A Pokémon with no further evolution is checked against its own total. Evolution conditions such as level or held items are ignored when checking what the Pokémon could become. If a target is missing or no final evolution can be resolved, the cap blocks the claim.
+- The builder filters the species and form lists using the server’s data. If a species’ default form is blocked and another form is eligible, select that form to claim it. Cobblemon’s standard menu still shows its configured choices, and the same restrictions apply when a player tries to claim one or uses a command preset.
+
 ## Screenshots
 
 ![Build starter button inside Cobblemon’s starter selection screen](docs/screenshots/starter-selection.png)

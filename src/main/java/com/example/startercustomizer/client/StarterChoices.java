@@ -14,6 +14,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
@@ -38,7 +39,7 @@ final class StarterChoices {
         return key.equals("form") || key.equals("gender") || key.equals("ability");
     }
 
-    static List<Option> forField(String key, Map<String, String> values) {
+    static List<Option> forField(String key, Map<String, String> values, Set<String> blockedForms) {
         if (key.equals("shiny") || key.equals("alpha") || key.equals("gmax_factor")) {
             return List.of(DEFAULT, new Option("true", Component.literal("Yes")),
                     new Option("false", Component.literal("No")));
@@ -52,20 +53,27 @@ final class StarterChoices {
                 .orElseGet(species::getStandardForm);
 
         var choices = switch (key) {
-            case "species" -> PokemonSpecies.getImplemented().stream().map(candidate -> {
-                var id = candidate.getResourceIdentifier();
-                Component label = candidate.getTranslatedName();
-                if (!id.getNamespace().equals("cobblemon")) {
-                    label = label.copy().append(" (" + id.getNamespace() + ")");
-                }
-                var baseStats = candidate.getStandardForm().getBaseStats();
-                int total = Stats.Companion.getPERMANENT().stream()
-                        .mapToInt(stat -> baseStats.getOrDefault(stat, 0))
-                        .sum();
-                return new Option(id.toString(), label, candidate.getNationalPokedexNumber(), total);
-            });
+            case "species" -> PokemonSpecies.getImplemented().stream()
+                    .filter(candidate -> {
+                        String prefix = candidate.getResourceIdentifier() + "=";
+                        return !blockedForms.contains(prefix) || candidate.getForms().stream()
+                                .anyMatch(alternate -> !blockedForms.contains(prefix + alternate.formOnlyShowdownId()));
+                    })
+                    .map(candidate -> {
+                        var id = candidate.getResourceIdentifier();
+                        Component label = candidate.getTranslatedName();
+                        if (!id.getNamespace().equals("cobblemon")) {
+                            label = label.copy().append(" (" + id.getNamespace() + ")");
+                        }
+                        var baseStats = candidate.getStandardForm().getBaseStats();
+                        int total = Stats.Companion.getPERMANENT().stream()
+                                .mapToInt(stat -> baseStats.getOrDefault(stat, 0))
+                                .sum();
+                        return new Option(id.toString(), label, candidate.getNationalPokedexNumber(), total);
+                    });
             case "form" -> species == null ? Stream.<Option>empty() : species.getForms().stream()
                     .filter(candidate -> !candidate.formOnlyShowdownId().isEmpty())
+                    .filter(candidate -> !blockedForms.contains(speciesId + "=" + candidate.formOnlyShowdownId()))
                     .map(candidate -> new Option(candidate.formOnlyShowdownId(), Component.literal(candidate.getName())));
             case "gender" -> form == null ? Stream.<Option>empty() : form.getPossibleGenders().stream()
                     .map(gender -> new Option(gender.getSerializedName(), readable(gender.getSerializedName())));
@@ -91,7 +99,7 @@ final class StarterChoices {
         var sorted = choices.distinct()
                 .sorted(BY_NAME)
                 .toList();
-        if (key.equals("species")) {
+        if (key.equals("species") || (key.equals("form") && blockedForms.contains(speciesId + "="))) {
             return sorted;
         }
         return Stream.concat(Stream.of(DEFAULT), sorted.stream()).toList();
