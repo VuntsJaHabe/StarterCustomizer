@@ -32,6 +32,7 @@ import org.slf4j.LoggerFactory;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -62,7 +63,14 @@ public class StarterCustomizer {
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
-        event.registrar("2")
+        event.registrar("3")
+                .playToServer(StarterPackets.RequestMoves.TYPE, StarterPackets.RequestMoves.CODEC, (payload, context) -> {
+                    var form = StarterLearnset.findForm(payload.species(), payload.form());
+                    var moves = form == null ? List.<String>of() : List.copyOf(StarterLearnset.moveNames(form));
+                    context.reply(new StarterPackets.MoveOptions(payload, moves));
+                })
+                .playToClient(StarterPackets.MoveOptions.TYPE, StarterPackets.MoveOptions.CODEC,
+                        (payload, context) -> StarterBuilderScreen.receiveMoves(payload))
                 .playToServer(StarterPackets.RequestPolicy.TYPE, StarterPackets.RequestPolicy.CODEC,
                         (payload, context) -> context.reply(
                                 new StarterPackets.PolicyOptions(StarterPolicy.current().blockedForms())))
@@ -262,6 +270,7 @@ public class StarterCustomizer {
         if (rejection != null) {
             throw new IllegalArgumentException(rejection);
         }
+        StarterLearnset.validate(StarterLearnset.findForm(properties.getSpecies(), properties.getForm()), properties.getMoves());
         return properties;
     }
 
@@ -344,6 +353,7 @@ public class StarterCustomizer {
             if (player.level().getGameRules().getBoolean(CobblemonGameRules.SHINY_STARTERS)) {
                 custom.setShiny(true);
             }
+            StarterLearnset.validate(custom.getForm(), properties.getMoves());
             if (validateClaim(event, custom)) {
                 event.setPokemon(custom);
             }

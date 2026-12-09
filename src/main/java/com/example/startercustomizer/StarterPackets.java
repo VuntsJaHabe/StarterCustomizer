@@ -58,6 +58,32 @@ public final class StarterPackets {
         }
     }
 
+    public record RequestMoves(String species, String form) implements CustomPacketPayload {
+        public static final Type<RequestMoves> TYPE = new Type<>(id("request_moves"));
+        public static final StreamCodec<ByteBuf, RequestMoves> CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(MAX_PRESET_LENGTH), RequestMoves::species,
+                ByteBufCodecs.stringUtf8(MAX_PRESET_LENGTH), RequestMoves::form,
+                RequestMoves::new);
+
+        @Override
+        public Type<RequestMoves> type() {
+            return TYPE;
+        }
+    }
+
+    public record MoveOptions(RequestMoves request, List<String> moves) implements CustomPacketPayload {
+        public static final Type<MoveOptions> TYPE = new Type<>(id("move_options"));
+        public static final StreamCodec<ByteBuf, MoveOptions> CODEC = StreamCodec.composite(
+                RequestMoves.CODEC, MoveOptions::request,
+                ByteBufCodecs.stringUtf8(MAX_PRESET_LENGTH).apply(ByteBufCodecs.list(32768)), MoveOptions::moves,
+                MoveOptions::new);
+
+        @Override
+        public Type<MoveOptions> type() {
+            return TYPE;
+        }
+    }
+
     private static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(StarterCustomizer.MOD_ID, path);
     }
