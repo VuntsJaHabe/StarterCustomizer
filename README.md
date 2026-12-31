@@ -7,7 +7,7 @@ Starter Customizer adds a **Build starter** button to Cobblemon’s starter scre
 | Requirement | Public beta |
 | --- | --- |
 | Minecraft | Java Edition 1.21.1, running on Java 21 |
-| Mod loader | NeoForge 21.1.265 or newer in the Minecraft 1.21.1 branch |
+| Mod loader | NeoForge 21.1.x. Builds use 21.1.265. |
 | Cobblemon | NeoForge 1.8.x. Build verification targets 1.8.0 and 1.8.4. |
 | Kotlin for Forge | Cobblemon 1.8.0 declares 5.3 or newer. Cobblemon 1.8.4 declares 5.10 or newer. The development build uses 5.13.0. Follow the minimum for your installed Cobblemon version. |
 
