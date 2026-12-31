@@ -23,6 +23,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -58,8 +59,13 @@ public class StarterCustomizer {
     public StarterCustomizer(IEventBus modBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.SERVER, StarterServerConfig.SPEC);
         modBus.addListener(this::registerPayloads);
+        modBus.addListener(this::commonSetup);
         NeoForge.EVENT_BUS.addListener(this::registerCommands);
-        CobblemonEvents.STARTER_CHOSEN.subscribe(Priority.LOWEST, (Consumer<StarterChosenEvent>) this::customize);
+    }
+
+    private void commonSetup(FMLCommonSetupEvent event) {
+        event.enqueueWork(() -> CobblemonEvents.STARTER_CHOSEN.subscribe(
+                Priority.LOWEST, (Consumer<StarterChosenEvent>) this::customize));
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
